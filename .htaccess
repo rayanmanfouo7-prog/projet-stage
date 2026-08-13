@@ -1,0 +1,6 @@
+Options -Indexes
+
+# Redirige tout vers le dossier public/ (point d'entrée unique)
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/oeuvre/public/
+RewriteRule ^(.*)$ /oeuvre/public/$1 [L,R=301]
