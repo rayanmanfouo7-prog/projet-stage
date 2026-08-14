@@ -1,41 +1,60 @@
 <?php
 require_once __DIR__ . '/../../core/Controller.php';
 require_once __DIR__ . '/../../core/Database.php';
+require_once __DIR__ . '/../models/OeuvreLiteraire.php';
+require_once __DIR__ . '/../models/QrCode.php';
+require_once __DIR__ . '/../models/Consulter.php';
 
 /**
  * DashboardController — Page principale après connexion.
+ * Statistiques issues des vraies tables du MCD.
  */
 class DashboardController extends Controller
 {
     public function index(): void
     {
-        // Redirige vers login si non connecté
         $this->requireAuth();
 
         $pdo = Database::getInstance();
 
-        // ── Statistiques (table oeuvre peut ne pas encore exister → on protège) ──
         try {
-            $totalOeuvres   = $pdo->query("SELECT COUNT(*) FROM oeuvre")->fetchColumn()              ?? 0;
-            $totalQr        = $pdo->query("SELECT COUNT(*) FROM oeuvre WHERE qr_code IS NOT NULL")->fetchColumn() ?? 0;
-            $totalGenres    = $pdo->query("SELECT COUNT(DISTINCT genre) FROM oeuvre")->fetchColumn() ?? 0;
-            $stmt           = $pdo->query("SELECT id, titre, auteur, genre, parution FROM oeuvre ORDER BY id DESC LIMIT 5");
-            $dernieresOeuvres = $stmt->fetchAll();
-        } catch (PDOException) {
-            $totalOeuvres     = 0;
-            $totalQr          = 0;
-            $totalGenres      = 0;
-            $dernieresOeuvres = [];
+            $oeuvreModel   = new OeuvreLiteraire();
+            $qrModel       = new QrCode();
+            $consulterModel = new Consulter();
+
+            $totalOeuvres   = $oeuvreModel->count();
+            $totalQr        = $qrModel->countActifs();
+            $totalVisiteurs = (int) $pdo->query("SELECT COUNT(*) FROM VISITEUR")->fetchColumn();
+            $totalCategories = (int) $pdo->query("SELECT COUNT(*) FROM CATEGORIE")->fetchColumn();
+            $totalConsultations = $consulterModel->countTotal();
+
+            // 5 dernières œuvres avec catégorie
+            $dernieresOeuvres = $pdo->query(
+                "SELECT o.OEUVRE_LITTTERAIRE, o.TITRE_OEUVRE, o.AUTEUR_OEUVRE,
+                        o.DATE_DE_PUBLICATION, c.NOM_CATEGORIE
+                 FROM OEUVRE_LITERAIRE o
+                 LEFT JOIN CATEGORIE c ON c.ID_CATEGORIE = o.ID_CATEGORIE
+                 ORDER BY o.TITRE_OEUVRE DESC
+                 LIMIT 5"
+            )->fetchAll();
+
+        } catch (PDOException $e) {
+            // Tables pas encore créées — affiche des zéros
+            $totalOeuvres       = 0;
+            $totalQr            = 0;
+            $totalVisiteurs     = 0;
+            $totalCategories    = 0;
+            $totalConsultations = 0;
+            $dernieresOeuvres   = [];
         }
 
-        $totalVisiteurs = $pdo->query("SELECT COUNT(*) FROM visiteur")->fetchColumn() ?? 0;
-
         $this->render('dashboard/index', [
-            'totalOeuvres'     => $totalOeuvres,
-            'totalQr'          => $totalQr,
-            'totalVisiteurs'   => $totalVisiteurs,
-            'totalGenres'      => $totalGenres,
-            'dernieresOeuvres' => $dernieresOeuvres,
+            'totalOeuvres'       => $totalOeuvres,
+            'totalQr'            => $totalQr,
+            'totalVisiteurs'     => $totalVisiteurs,
+            'totalCategories'    => $totalCategories,
+            'totalConsultations' => $totalConsultations,
+            'dernieresOeuvres'   => $dernieresOeuvres,
         ]);
     }
 }

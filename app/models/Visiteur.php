@@ -62,6 +62,28 @@ class Visiteur
     }
 
     /**
+     * Met à jour le profil d'un visiteur.
+     * Si $motDePasse est null, on ne touche pas au hash existant.
+     */
+    public function mettreAJour(string $id, string $nom, string $prenom, string $email, ?string $motDePasse = null): bool
+    {
+        if ($motDePasse !== null) {
+            $hash = password_hash($motDePasse, PASSWORD_BCRYPT);
+            $stmt = $this->pdo->prepare(
+                "UPDATE visiteur SET NOM=:nom, PRENOM=:prenom, ADDRESSE_MAIL=:email, MOT_DE_PASSE=:mdp
+                 WHERE ID_VISITEUR_=:id"
+            );
+            return $stmt->execute([':nom'=>$nom,':prenom'=>$prenom,':email'=>$email,':mdp'=>$hash,':id'=>$id]);
+        } else {
+            $stmt = $this->pdo->prepare(
+                "UPDATE visiteur SET NOM=:nom, PRENOM=:prenom, ADDRESSE_MAIL=:email
+                 WHERE ID_VISITEUR_=:id"
+            );
+            return $stmt->execute([':nom'=>$nom,':prenom'=>$prenom,':email'=>$email,':id'=>$id]);
+        }
+    }
+
+    /**
      * Vérifie les identifiants : retourne le visiteur si OK, false sinon
      */
     public function authentifier(string $email, string $motDePasse): array|false
